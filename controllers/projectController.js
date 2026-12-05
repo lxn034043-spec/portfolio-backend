@@ -1,5 +1,10 @@
 const Project = require("../models/project");
 
+function projectFields(body) {
+  const { title, completion, description, role, outcome, status, completionYear, image, imageAlt, openImage } = body;
+  return { title, completion, description, role, outcome, status, completionYear, image, imageAlt, openImage };
+}
+
 // Get all projects
 exports.getAll = async (req, res, next) => {
   try {
@@ -40,12 +45,7 @@ exports.getByID = async (req, res, next) => {
 // Add a project
 exports.add = async (req, res, next) => {
   try {
-    const project = await Project.create({
-      title: req.body.title,
-      completion: req.body.completion,
-      description: req.body.description,
-      image: req.body.image
-    });
+    const project = await Project.create(projectFields(req.body));
 
     res.status(201).json({
       success: true,
@@ -62,12 +62,7 @@ exports.update = async (req, res, next) => {
   try {
     const project = await Project.findByIdAndUpdate(
       req.params.id,
-      {
-        title: req.body.title,
-        completion: req.body.completion,
-        description: req.body.description,
-        image: req.body.image
-      },
+      projectFields(req.body),
       { runValidators: true }
     );
 

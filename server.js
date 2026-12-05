@@ -3,9 +3,10 @@ const cors = require("cors");
 const morgan = require("morgan");
 const createError = require("http-errors");
 
-require("dotenv").config({ path: "./config/.env" });
+require("dotenv").config({ path: [".env", "./config/.env"] });
 
 const connectToMongoDB = require("./config/db");
+const User = require("./models/user");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -37,19 +38,28 @@ app.use((req, res, next) => {
 
 // Global error handler: keep this last
 app.use((err, req, res, next) => {
-  res.status(err.status || 500).json({
+  res.status(err.status || (err.name === "CastError" ? 400 : 500)).json({
     success: false,
-    message: err.message || "Internal server error."
+    message: err.status ? err.message : err.name === "CastError" ? "Invalid record ID." : "Internal server error."
   });
 });
 
-// Connect to MongoDB before starting the server
-connectToMongoDB()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
-    });
-  })
-  .catch((error) => {
-    console.error("MongoDB connection failed:", error.message);
+async function start() {
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+    throw new Error("Set JWT_SECRET to a random value of at least 32 characters.");
+  }
+
+  await connectToMongoDB();
+  await User.init();
+  await User.migrateLegacyPasswords();
+  app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+}
+
+if (require.main === module) {
+  start().catch((error) => {
+    console.error("Server startup failed:", error.message);
+    process.exit(1);
   });
+}
+
+module.exports = app;
